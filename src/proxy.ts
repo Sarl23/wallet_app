@@ -9,18 +9,25 @@ const AUTH_PAGES = ["/login", "/signup"];
 // Role checks live in the pages and in RLS, not here.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
+  // Supabase only passes these on the first cookie write, so keep them across response rebuilds.
+  const cacheHeaders: Record<string, string> = {};
   const { url, key } = getSupabaseEnv();
 
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll: () => request.cookies.getAll(),
-      setAll: (cookiesToSet) => {
+      setAll: (cookiesToSet, headers) => {
         for (const { name, value } of cookiesToSet) {
           request.cookies.set(name, value);
         }
         response = NextResponse.next({ request });
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
+        }
+        // Keeps shared caches from storing a response that carries refreshed session cookies.
+        Object.assign(cacheHeaders, headers);
+        for (const [name, value] of Object.entries(cacheHeaders)) {
+          response.headers.set(name, value);
         }
       },
     },
@@ -38,6 +45,9 @@ export async function proxy(request: NextRequest) {
     const redirect = NextResponse.redirect(target);
     for (const cookie of response.cookies.getAll()) {
       redirect.cookies.set(cookie);
+    }
+    for (const [name, value] of Object.entries(cacheHeaders)) {
+      redirect.headers.set(name, value);
     }
     return redirect;
   };
