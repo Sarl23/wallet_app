@@ -17,52 +17,96 @@ const text = (value: string) => ({ defaultValue: { language: "en-US", value } })
 // Class and object ids only allow alphanumerics, ".", "_" and "-".
 const toId = (issuerId: string, suffix: string) => `${issuerId}.${suffix.replace(/[^\w.-]/g, "_")}`;
 
-// Builds a "Save to Google Wallet" link. The signed JWT carries the generic pass class and
-// object, so Google creates them on first save without a separate REST call.
-export async function buildGoogleSaveUrl(card: WalletCard, origin: string): Promise<string> {
-  const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID!;
-  const { template } = card;
-  const classId = toId(issuerId, `template_${template.id}`);
+const API_URL = "https://walletobjects.googleapis.com/walletobjects/v1";
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+// Google recommends keeping save links under 1800 characters; longer ones can get truncated.
+const MAX_SAVE_URL_LENGTH = 1800;
 
-  const payload = {
+const getPrivateKey = () =>
+  importPKCS8(process.env.GOOGLE_WALLET_PRIVATE_KEY!.replace(/\\n/g, "\n"), "RS256");
+
+async function getAccessToken(): Promise<string> {
+  const email = process.env.GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL!;
+  const assertion = await new SignJWT({
+    scope: "https://www.googleapis.com/auth/wallet_object.issuer",
+  })
+    .setProtectedHeader({ alg: "RS256", typ: "JWT" })
+    .setIssuer(email)
+    .setAudience(TOKEN_URL)
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(await getPrivateKey());
+  const response = await fetch(TOKEN_URL, {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+  });
+  if (!response.ok) throw new Error(`Google token request failed: ${response.status}`);
+  return (await response.json()).access_token;
+}
+
+// Creates the resource, or replaces it when it already exists.
+async function upsert(kind: "genericClass" | "genericObject", resource: { id: string }) {
+  const headers = {
+    authorization: `Bearer ${await getAccessToken()}`,
+    "content-type": "application/json",
+  };
+  const body = JSON.stringify(resource);
+  let response = await fetch(`${API_URL}/${kind}`, { method: "POST", headers, body });
+  if (response.status === 409) {
+    response = await fetch(`${API_URL}/${kind}/${resource.id}`, { method: "PUT", headers, body });
+  }
+  if (!response.ok) throw new Error(`Google Wallet ${kind} upsert failed: ${response.status}`);
+}
+
+async function signSaveUrl(origin: string, payload: object): Promise<string> {
+  const token = await new SignJWT({
     iss: process.env.GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL!,
     aud: "google",
     typ: "savetowallet",
     origins: [origin],
-    payload: {
-      genericClasses: [{ id: classId }],
-      genericObjects: [
-        {
-          id: toId(issuerId, `card_${card.id}`),
-          classId,
-          state: "ACTIVE",
-          hexBackgroundColor: template.background_color,
-          cardTitle: text(template.business_name),
-          subheader: text("Member"),
-          header: text(card.holderName),
-          textModulesData: [
-            {
-              id: "stamps",
-              header: "Stamps",
-              body: `${card.stamps} / ${template.stamps_required}`,
-            },
-            { id: "reward", header: "Reward", body: template.reward_description },
-            { id: "program", header: "Program", body: template.name },
-          ],
-          barcode: { type: "QR_CODE", value: card.id },
-        },
-      ],
-    },
-  };
-
-  const privateKey = await importPKCS8(
-    process.env.GOOGLE_WALLET_PRIVATE_KEY!.replace(/\\n/g, "\n"),
-    "RS256",
-  );
-  const token = await new SignJWT(payload)
+    payload,
+  })
     .setProtectedHeader({ alg: "RS256", typ: "JWT" })
     .setIssuedAt()
-    .sign(privateKey);
-
+    .sign(await getPrivateKey());
   return `https://pay.google.com/gp/v/save/${token}`;
+}
+
+// Builds a "Save to Google Wallet" link. The signed JWT normally carries the whole pass, so
+// Google creates it on first save. When that makes the link too long, the pass is created
+// through the REST API first and the JWT only references it by id.
+export async function buildGoogleSaveUrl(card: WalletCard, origin: string): Promise<string> {
+  const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID!;
+  const { template } = card;
+  const genericClass = { id: toId(issuerId, `template_${template.id}`) };
+  const genericObject = {
+    id: toId(issuerId, `card_${card.id}`),
+    classId: genericClass.id,
+    state: "ACTIVE",
+    hexBackgroundColor: template.background_color,
+    cardTitle: text(template.business_name),
+    subheader: text("Member"),
+    header: text(card.holderName),
+    textModulesData: [
+      { id: "stamps", header: "Stamps", body: `${card.stamps} / ${template.stamps_required}` },
+      { id: "reward", header: "Reward", body: template.reward_description },
+      { id: "program", header: "Program", body: template.name },
+    ],
+    barcode: { type: "QR_CODE", value: card.id },
+  };
+
+  const url = await signSaveUrl(origin, {
+    genericClasses: [genericClass],
+    genericObjects: [genericObject],
+  });
+  if (url.length <= MAX_SAVE_URL_LENGTH) return url;
+
+  await upsert("genericClass", genericClass);
+  await upsert("genericObject", genericObject);
+  return signSaveUrl(origin, {
+    genericObjects: [{ id: genericObject.id, classId: genericClass.id }],
+  });
 }
