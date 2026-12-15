@@ -47,7 +47,8 @@ async function getAccessToken(): Promise<string> {
   return (await response.json()).access_token;
 }
 
-// Creates the resource, or replaces it when it already exists.
+// Creates the resource. An existing class is left untouched; an existing object gets the app's
+// fields patched so settings made elsewhere (e.g. in the Google Wallet console) are kept.
 async function upsert(kind: "genericClass" | "genericObject", resource: { id: string }) {
   const headers = {
     authorization: `Bearer ${await getAccessToken()}`,
@@ -56,7 +57,8 @@ async function upsert(kind: "genericClass" | "genericObject", resource: { id: st
   const body = JSON.stringify(resource);
   let response = await fetch(`${API_URL}/${kind}`, { method: "POST", headers, body });
   if (response.status === 409) {
-    response = await fetch(`${API_URL}/${kind}/${resource.id}`, { method: "PUT", headers, body });
+    if (kind === "genericClass") return;
+    response = await fetch(`${API_URL}/${kind}/${resource.id}`, { method: "PATCH", headers, body });
   }
   if (!response.ok) throw new Error(`Google Wallet ${kind} upsert failed: ${response.status}`);
 }
