@@ -1,36 +1,103 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Wallet App
 
-## Getting Started
+A web app to create custom loyalty cards with recurring rewards that customers can add to Apple Wallet or Google Wallet.
 
-First, run the development server:
+## Features (MVP)
+
+- Email and password authentication with Supabase Auth.
+- Two roles, `admin` and `customer`, enforced with Postgres Row Level Security.
+- Admin dashboard with the number of registered users, customers, card designs and issued cards.
+- Admins create custom cards: business name, reward, stamps required and colors, with a live preview.
+- Customers claim a card and add it to Apple Wallet (`.pkpass`) or Google Wallet (save link).
+
+## Tech stack
+
+- [Next.js 16](https://nextjs.org) (App Router, Server Actions) with React 19 and TypeScript
+- [Tailwind CSS 4](https://tailwindcss.com)
+- [Supabase](https://supabase.com) (Auth and Postgres)
+- [passkit-generator](https://github.com/alexandercerutti/passkit-generator) for Apple Wallet passes
+- [jose](https://github.com/panva/jose) to sign Google Wallet save links
+
+## Getting started
+
+Requirements: Node.js 22+ and a Supabase project (or Docker to run Supabase locally).
 
 ```bash
+npm install
+cp .env.example .env.local   # then fill in the Supabase values
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Database
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The schema lives in `supabase/migrations`. Apply it with one of:
 
-## Learn More
+- **Hosted project:** `npx supabase link --project-ref <ref>` then `npx supabase db push`, or paste the migration file into the Supabase SQL editor.
+- **Local stack:** `npm run db:start` (needs Docker). It prints the local API URL and publishable key for `.env.local`.
 
-To learn more about Next.js, take a look at the following resources:
+### Creating the first admin
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Every new account is a `customer`. Roles cannot be changed from the app, so promote an admin from the Supabase SQL editor:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```sql
+update public.profiles set role = 'admin' where email = 'you@example.com';
+```
 
-## Deploy on Vercel
+### Wallet credentials
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Both wallets are optional. Until they are configured, the corresponding button is shown as unavailable.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Wallet | What you need                                                                                            | Variables         |
+| ------ | -------------------------------------------------------------------------------------------------------- | ----------------- |
+| Apple  | Apple Developer account, a Pass Type ID, its signing certificate and key, and the Apple WWDR certificate | `APPLE_*`         |
+| Google | Google Wallet issuer account and a Google Cloud service account authorized on that issuer                | `GOOGLE_WALLET_*` |
+
+Apple certificates are PEM files stored as single-line base64:
+
+```bash
+base64 -w0 signerCert.pem
+```
+
+## Project structure
+
+```
+src/
+  app/
+    actions/        Server Actions (auth, cards)
+    admin/          Admin dashboard and card creation
+    dashboard/      Customer cards
+    api/wallet/     Apple and Google Wallet endpoints
+    auth/confirm/   Email confirmation callback
+  components/       UI components
+  lib/
+    supabase/       Supabase server client
+    wallet/         Pass builders for Apple and Google
+  proxy.ts          Session refresh and route protection
+supabase/
+  migrations/       Database schema and RLS policies
+```
+
+## Scripts
+
+| Script              | Description                        |
+| ------------------- | ---------------------------------- |
+| `npm run dev`       | Start the development server       |
+| `npm run build`     | Build for production               |
+| `npm run lint`      | Run ESLint                         |
+| `npm run typecheck` | Generate route types and run `tsc` |
+| `npm run format`    | Format the code with Prettier      |
+| `npm run db:start`  | Start the local Supabase stack     |
+
+## Branching and commits
+
+- `master`: production.
+- `dev`: integration branch. Feature branches are opened against `dev`, and `dev` is merged into `master` for releases.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) and are checked by commitlint in a Git hook.
+
+## Roadmap
+
+- Stamp and redeem rewards by scanning the card QR code.
+- Push updates to passes already saved in a wallet.
+- Card logo upload.
