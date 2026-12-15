@@ -31,7 +31,8 @@ export default async function DashboardPage() {
       .returns<CardTemplate[]>(),
   ]);
 
-  const myCards = cards ?? [];
+  // Skip cards whose design is not readable instead of crashing the page.
+  const myCards = (cards ?? []).filter((card) => card.template);
   const ownedTemplateIds = new Set(myCards.map((card) => card.template_id));
   const available = (templates ?? []).filter((template) => !ownedTemplateIds.has(template.id));
   const appleEnabled = isAppleWalletConfigured();

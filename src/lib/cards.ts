@@ -10,7 +10,7 @@ export async function getWalletCard(cardId: string): Promise<WalletCard | null> 
     .select("*, template:card_templates(*)")
     .eq("id", cardId)
     .maybeSingle<CustomerCardWithTemplate>();
-  if (!card) return null;
+  if (!card?.template) return null;
 
   const { data: holder } = await supabase
     .from("profiles")
