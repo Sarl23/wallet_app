@@ -1,0 +1,116 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { createTemplate, type TemplateFormState } from "@/app/actions/cards";
+import { CardPreview } from "@/components/card-preview";
+
+const inputClass =
+  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900";
+const labelClass = "flex flex-col gap-1 text-sm font-medium text-slate-700";
+
+const COLOR_FIELDS = [
+  { name: "background_color", label: "Background" },
+  { name: "foreground_color", label: "Text" },
+  { name: "label_color", label: "Labels" },
+] as const;
+
+export function TemplateForm() {
+  const [state, formAction, pending] = useActionState<TemplateFormState, FormData>(
+    createTemplate,
+    {},
+  );
+  const [values, setValues] = useState({
+    name: "",
+    business_name: "",
+    description: "",
+    reward_description: "",
+    stamps_required: "10",
+    background_color: "#1e293b",
+    foreground_color: "#ffffff",
+    label_color: "#94a3b8",
+  });
+
+  const bind = (name: keyof typeof values) => ({
+    name,
+    value: values[name],
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setValues((current) => ({ ...current, [name]: event.target.value })),
+  });
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_auto]">
+      <form action={formAction} className="flex flex-col gap-4">
+        <label className={labelClass}>
+          Business name
+          <input {...bind("business_name")} required maxLength={40} className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Card name
+          <input {...bind("name")} required maxLength={60} className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Description (optional)
+          <textarea {...bind("description")} rows={2} maxLength={300} className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Reward
+          <input
+            {...bind("reward_description")}
+            required
+            maxLength={80}
+            placeholder="Free coffee"
+            className={inputClass}
+          />
+        </label>
+        <label className={labelClass}>
+          Stamps required for the reward
+          <input
+            {...bind("stamps_required")}
+            type="number"
+            min={1}
+            max={50}
+            required
+            className={inputClass}
+          />
+        </label>
+        <div className="grid grid-cols-3 gap-4">
+          {COLOR_FIELDS.map(({ name, label }) => (
+            <label key={name} className={labelClass}>
+              {label}
+              <input
+                {...bind(name)}
+                type="color"
+                className="h-10 w-full cursor-pointer rounded-lg border border-slate-300"
+              />
+            </label>
+          ))}
+        </div>
+        {state.error && (
+          <p role="alert" className="text-sm text-red-600">
+            {state.error}
+          </p>
+        )}
+        <button
+          disabled={pending}
+          className="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-60"
+        >
+          {pending ? "Creating…" : "Create card"}
+        </button>
+      </form>
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium text-slate-700">Preview</p>
+        <div className="w-80">
+          <CardPreview
+            businessName={values.business_name}
+            name={values.name}
+            rewardDescription={values.reward_description}
+            stampsRequired={Number(values.stamps_required)}
+            backgroundColor={values.background_color}
+            foregroundColor={values.foreground_color}
+            labelColor={values.label_color}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
