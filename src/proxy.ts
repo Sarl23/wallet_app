@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getSafeNextPath } from "@/lib/navigation";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
 const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/api/wallet"];
@@ -56,7 +57,7 @@ export async function proxy(request: NextRequest) {
     return redirectTo("/login");
   }
   if (user && AUTH_PAGES.includes(pathname)) {
-    return redirectTo("/dashboard");
+    return redirectTo(getSafeNextPath(request.nextUrl.searchParams.get("next")));
   }
 
   return response;
