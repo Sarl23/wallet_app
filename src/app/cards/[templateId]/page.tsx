@@ -167,6 +167,24 @@ export default async function SharedCardPage({
   }
 
   // Unauthenticated visitor landing from a shared QR code or link.
+  if (!template) {
+    return (
+      <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-slate-50 px-6 py-10 text-center">
+        <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">Wallet App</p>
+        <h1 className="text-2xl font-semibold text-slate-900">Card unavailable</h1>
+        <p className="max-w-md text-sm text-slate-600">
+          This loyalty card is no longer active or does not exist.
+        </p>
+        <Link
+          href="/login"
+          className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-900 hover:bg-slate-100"
+        >
+          Sign in to your account
+        </Link>
+      </main>
+    );
+  }
+
   const nextPath = `/cards/${templateId}`;
   const signupHref = `/signup?next=${encodeURIComponent(nextPath)}`;
   const loginHref = `/login?next=${encodeURIComponent(nextPath)}`;
@@ -175,25 +193,21 @@ export default async function SharedCardPage({
     <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-slate-50 px-6 py-10">
       <div className="text-center">
         <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">Wallet App</p>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-900">
-          {template ? template.business_name : "Claim your loyalty card"}
-        </h1>
+        <h1 className="mt-1 text-2xl font-semibold text-slate-900">{template.business_name}</h1>
         <p className="mt-1 max-w-md text-sm text-slate-600">
-          {template?.description ||
+          {template.description ||
             "Create a free account to claim this loyalty card and add it to Apple Wallet or Google Wallet."}
         </p>
       </div>
-      {template && (
-        <CardPreview
-          businessName={template.business_name}
-          name={template.name}
-          rewardDescription={template.reward_description}
-          stampsRequired={template.stamps_required}
-          backgroundColor={template.background_color}
-          foregroundColor={template.foreground_color}
-          labelColor={template.label_color}
-        />
-      )}
+      <CardPreview
+        businessName={template.business_name}
+        name={template.name}
+        rewardDescription={template.reward_description}
+        stampsRequired={template.stamps_required}
+        backgroundColor={template.background_color}
+        foregroundColor={template.foreground_color}
+        labelColor={template.label_color}
+      />
       <div className="flex flex-col items-center gap-3 sm:flex-row">
         <Link
           href={signupHref}
