@@ -3,18 +3,14 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin, requireProfile } from "@/lib/auth";
+import { isUuid } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export type TemplateFormState = { error?: string };
+export type TemplateFormState = { error?: string; success?: string };
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
-export async function createTemplate(
-  _prev: TemplateFormState,
-  formData: FormData,
-): Promise<TemplateFormState> {
-  const admin = await requireAdmin();
-
+function parseTemplateForm(formData: FormData) {
   const field = (name: string) => String(formData.get(name) ?? "").trim();
   const name = field("name");
   const businessName = field("business_name");
@@ -36,19 +32,81 @@ export async function createTemplate(
     return { error: "Colors must be hex values like #1e293b." };
   }
 
+  return {
+    values: {
+      name,
+      business_name: businessName,
+      description: field("description") || null,
+      reward_description: rewardDescription,
+      stamps_required: stampsRequired,
+      ...colors,
+    },
+  };
+}
+
+export async function createTemplate(
+  _prev: TemplateFormState,
+  formData: FormData,
+): Promise<TemplateFormState> {
+  const admin = await requireAdmin();
+  const parsed = parseTemplateForm(formData);
+  if ("error" in parsed) return { error: parsed.error };
+
   const supabase = await createClient();
-  const { error } = await supabase.from("card_templates").insert({
-    name,
-    business_name: businessName,
-    description: field("description") || null,
-    reward_description: rewardDescription,
-    stamps_required: stampsRequired,
-    ...colors,
-    created_by: admin.id,
-  });
+  const { data, error } = await supabase
+    .from("card_templates")
+    .insert({
+      ...parsed.values,
+      created_by: admin.id,
+    })
+    .select("id")
+    .single<{ id: string }>();
   if (error) return { error: error.message };
 
   revalidatePath("/admin");
+  redirect(`/admin/cards/${data.id}`);
+}
+
+export async function updateTemplate(
+  templateId: string,
+  _prev: TemplateFormState,
+  formData: FormData,
+): Promise<TemplateFormState> {
+  await requireAdmin();
+  if (!isUuid(templateId)) return { error: "Invalid card ID." };
+
+  const parsed = parseTemplateForm(formData);
+  if ("error" in parsed) return { error: parsed.error };
+
+  const isActive = formData.get("is_active") === "on";
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("card_templates")
+    .update({
+      ...parsed.values,
+      is_active: isActive,
+    })
+    .eq("id", templateId);
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/cards/${templateId}`);
+  revalidatePath("/dashboard");
+  revalidatePath(`/cards/${templateId}`);
+  return { success: "Card updated." };
+}
+
+export async function deleteTemplate(templateId: string) {
+  await requireAdmin();
+  if (!isUuid(templateId)) throw new Error("Invalid card ID.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("card_templates").delete().eq("id", templateId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  revalidatePath(`/cards/${templateId}`);
   redirect("/admin");
 }
 
@@ -64,4 +122,7 @@ export async function claimCard(formData: FormData) {
   if (error && error.code !== "23505") throw new Error(error.message);
 
   revalidatePath("/dashboard");
+  revalidatePath(`/cards/${templateId}`);
+  revalidatePath("/admin");
+  revalidatePath(`/admin/cards/${templateId}`);
 }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { createTemplate, type TemplateFormState } from "@/app/actions/cards";
+import { createTemplate, updateTemplate, type TemplateFormState } from "@/app/actions/cards";
 import { CardPreview } from "@/components/card-preview";
+import type { CardTemplate } from "@/lib/types";
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900";
@@ -14,21 +15,22 @@ const COLOR_FIELDS = [
   { name: "label_color", label: "Labels" },
 ] as const;
 
-export function TemplateForm() {
-  const [state, formAction, pending] = useActionState<TemplateFormState, FormData>(
-    createTemplate,
-    {},
-  );
+export function TemplateForm({ template }: { template?: CardTemplate }) {
+  const isEditing = Boolean(template);
+  const action = template ? updateTemplate.bind(null, template.id) : createTemplate;
+  const [state, formAction, pending] = useActionState<TemplateFormState, FormData>(action, {});
+
   const [values, setValues] = useState({
-    name: "",
-    business_name: "",
-    description: "",
-    reward_description: "",
-    stamps_required: "10",
-    background_color: "#1e293b",
-    foreground_color: "#ffffff",
-    label_color: "#94a3b8",
+    name: template?.name ?? "",
+    business_name: template?.business_name ?? "",
+    description: template?.description ?? "",
+    reward_description: template?.reward_description ?? "",
+    stamps_required: String(template?.stamps_required ?? 10),
+    background_color: template?.background_color ?? "#1e293b",
+    foreground_color: template?.foreground_color ?? "#ffffff",
+    label_color: template?.label_color ?? "#94a3b8",
   });
+  const [isActive, setIsActive] = useState(template?.is_active ?? true);
 
   const bind = (name: keyof typeof values) => ({
     name,
@@ -85,16 +87,39 @@ export function TemplateForm() {
             </label>
           ))}
         </div>
+        {isEditing && (
+          <label className="flex items-center gap-2.5 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              name="is_active"
+              checked={isActive}
+              onChange={(event) => setIsActive(event.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 accent-slate-900"
+            />
+            <span>Active (new customers can claim this card via link, QR code, or dashboard)</span>
+          </label>
+        )}
         {state.error && (
           <p role="alert" className="text-sm text-red-600">
             {state.error}
+          </p>
+        )}
+        {state.success && (
+          <p role="status" className="text-sm text-emerald-700">
+            {state.success}
           </p>
         )}
         <button
           disabled={pending}
           className="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-60"
         >
-          {pending ? "Creating…" : "Create card"}
+          {pending
+            ? isEditing
+              ? "Saving…"
+              : "Creating…"
+            : isEditing
+              ? "Save changes"
+              : "Create card"}
         </button>
       </form>
       <div className="flex flex-col gap-2">
