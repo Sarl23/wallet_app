@@ -34,11 +34,13 @@ export default async function AdminCardDetailPage({
   const profile = await requireAdmin();
   const supabase = await createClient();
 
-  const [{ data: template }, { data: holders }] = await Promise.all([
+  const [{ data: template }, { data: holders, count: holdersCount }] = await Promise.all([
     supabase.from("card_templates").select("*").eq("id", id).maybeSingle<CardTemplate>(),
     supabase
       .from("customer_cards")
-      .select("id, stamps, rewards_redeemed, created_at, customer:profiles(id, full_name, email)")
+      .select("id, stamps, rewards_redeemed, created_at, customer:profiles(id, full_name, email)", {
+        count: "exact",
+      })
       .eq("template_id", id)
       .order("created_at", { ascending: false })
       .returns<CardHolderRow[]>(),
@@ -47,6 +49,7 @@ export default async function AdminCardDetailPage({
   if (!template) notFound();
 
   const registeredCustomers = holders ?? [];
+  const totalRegistered = holdersCount ?? registeredCustomers.length;
   const createdDate = new Date(template.created_at).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -80,9 +83,7 @@ export default async function AdminCardDetailPage({
           </div>
           <div className="rounded-xl border border-slate-200 bg-white px-5 py-3">
             <p className="text-xs font-medium text-slate-500">Registered customers</p>
-            <p className="mt-0.5 text-2xl font-semibold text-slate-900">
-              {registeredCustomers.length}
-            </p>
+            <p className="mt-0.5 text-2xl font-semibold text-slate-900">{totalRegistered}</p>
           </div>
         </div>
 
@@ -100,8 +101,13 @@ export default async function AdminCardDetailPage({
         <section className="rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-lg font-semibold text-slate-900">
-              Registered customers ({registeredCustomers.length})
+              Registered customers ({totalRegistered})
             </h2>
+            {totalRegistered > registeredCustomers.length && (
+              <p className="text-xs text-slate-500">
+                Showing latest {registeredCustomers.length} of {totalRegistered}
+              </p>
+            )}
           </div>
           {registeredCustomers.length === 0 ? (
             <p className="mt-3 text-sm text-slate-600">
@@ -149,7 +155,7 @@ export default async function AdminCardDetailPage({
         <DeleteCardButton
           templateId={template.id}
           cardName={template.name}
-          issuedCount={registeredCustomers.length}
+          issuedCount={totalRegistered}
         />
       </main>
     </>

@@ -17,23 +17,27 @@ export default async function AdminPage() {
     return (await query).count ?? 0;
   };
 
-  const [registeredUsers, customers, issuedCards, { data: templates }, { data: cardLinks }] =
-    await Promise.all([
-      count("profiles"),
-      count("profiles", "customer"),
-      count("customer_cards"),
-      supabase
-        .from("card_templates")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .returns<CardTemplate[]>(),
-      supabase.from("customer_cards").select("template_id").returns<{ template_id: string }[]>(),
-    ]);
+  const [registeredUsers, customers, issuedCards, { data: templates }] = await Promise.all([
+    count("profiles"),
+    count("profiles", "customer"),
+    count("customer_cards"),
+    supabase
+      .from("card_templates")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .returns<CardTemplate[]>(),
+  ]);
 
-  const countsByTemplate = new Map<string, number>();
-  for (const row of cardLinks ?? []) {
-    countsByTemplate.set(row.template_id, (countsByTemplate.get(row.template_id) ?? 0) + 1);
-  }
+  const templateCounts = await Promise.all(
+    (templates ?? []).map(async (template) => {
+      const { count: holderCount } = await supabase
+        .from("customer_cards")
+        .select("*", { count: "exact", head: true })
+        .eq("template_id", template.id);
+      return [template.id, holderCount ?? 0] as const;
+    }),
+  );
+  const countsByTemplate = new Map<string, number>(templateCounts);
 
   const stats = [
     { label: "Registered users", value: registeredUsers },
