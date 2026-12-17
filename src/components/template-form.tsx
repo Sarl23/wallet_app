@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { createTemplate, updateTemplate, type TemplateFormState } from "@/app/actions/cards";
 import { CardPreview } from "@/components/card-preview";
 import type { CardTemplate } from "@/lib/types";
@@ -18,7 +18,12 @@ const COLOR_FIELDS = [
 export function TemplateForm({ template }: { template?: CardTemplate }) {
   const isEditing = Boolean(template);
   const action = template ? updateTemplate.bind(null, template.id) : createTemplate;
-  const [state, formAction, pending] = useActionState<TemplateFormState, FormData>(action, {});
+  const [state, formAction, actionPending] = useActionState<TemplateFormState, FormData>(
+    action,
+    {},
+  );
+  const [transitionPending, startTransition] = useTransition();
+  const pending = actionPending || transitionPending;
 
   const [values, setValues] = useState({
     name: template?.name ?? "",
@@ -39,9 +44,18 @@ export function TemplateForm({ template }: { template?: CardTemplate }) {
       setValues((current) => ({ ...current, [name]: event.target.value })),
   });
 
+  // Prevent React 19's automatic form.reset() from reverting the controlled Active checkbox after saving.
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => {
+      formAction(formData);
+    });
+  };
+
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_auto]">
-      <form action={formAction} className="flex flex-col gap-4">
+      <form action={formAction} onSubmit={handleSubmit} className="flex flex-col gap-4">
         <label className={labelClass}>
           Business name
           <input {...bind("business_name")} required maxLength={40} className={inputClass} />
