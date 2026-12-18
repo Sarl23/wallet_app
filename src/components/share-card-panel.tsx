@@ -103,7 +103,7 @@ export function ShareCardPanel({
               type="button"
               onClick={handleCopy}
               disabled={!shareUrl}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-60"
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:opacity-60"
             >
               {copied ? "Copied!" : "Copy link"}
             </button>
@@ -111,7 +111,7 @@ export function ShareCardPanel({
               href={`/cards/${templateId}`}
               target="_blank"
               rel="noreferrer"
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
             >
               Open link
             </a>

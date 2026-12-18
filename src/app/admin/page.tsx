@@ -63,14 +63,22 @@ export default async function AdminPage() {
         </section>
 
         <section className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-semibold text-slate-900">Card designs</h2>
-            <Link
-              href="/admin/cards/new"
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-            >
-              New card
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/admin/scan"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-100"
+              >
+                Scan card
+              </Link>
+              <Link
+                href="/admin/cards/new"
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-700"
+              >
+                New card
+              </Link>
+            </div>
           </div>
           {!templates?.length ? (
             <p className="text-slate-600">No cards yet. Create the first one.</p>
@@ -109,7 +117,7 @@ export default async function AdminPage() {
                       </div>
                       <Link
                         href={`/admin/cards/${template.id}`}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-slate-100"
+                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-900 transition-colors hover:bg-slate-100"
                       >
                         Manage &amp; share
                       </Link>

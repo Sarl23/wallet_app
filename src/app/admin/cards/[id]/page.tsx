@@ -123,7 +123,8 @@ export default async function AdminCardDetailPage({
                     <th className="py-2 pr-4">Email</th>
                     <th className="py-2 pr-4">Stamps</th>
                     <th className="py-2 pr-4">Rewards</th>
-                    <th className="py-2">Registered</th>
+                    <th className="py-2 pr-4">Registered</th>
+                    <th className="py-2 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -137,12 +138,20 @@ export default async function AdminCardDetailPage({
                         {row.stamps} / {template.stamps_required}
                       </td>
                       <td className="py-2.5 pr-4 text-slate-700">{row.rewards_redeemed}</td>
-                      <td className="py-2.5 text-slate-500">
+                      <td className="py-2.5 pr-4 text-slate-500">
                         {new Date(row.created_at).toLocaleDateString("en-US", {
                           year: "numeric",
                           month: "short",
                           day: "numeric",
                         })}
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <Link
+                          href={`/admin/scan?card=${row.id}`}
+                          className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-900 transition-colors hover:bg-slate-100"
+                        >
+                          Validate
+                        </Link>
                       </td>
                     </tr>
                   ))}

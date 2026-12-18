@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { claimCard } from "@/app/actions/cards";
 import { CardPreview } from "@/components/card-preview";
+import { CustomerCardQr } from "@/components/customer-card-qr";
 import { SiteHeader } from "@/components/site-header";
 import { WalletButtons } from "@/components/wallet-buttons";
 import { requireProfile } from "@/lib/auth";
@@ -67,6 +68,7 @@ export default async function DashboardPage() {
                     appleEnabled={appleEnabled}
                     googleEnabled={googleEnabled}
                   />
+                  <CustomerCardQr cardId={card.id} cardName={card.template.name} />
                 </li>
               ))}
             </ul>
@@ -92,7 +94,7 @@ export default async function DashboardPage() {
                   />
                   <form action={claimCard}>
                     <input type="hidden" name="template_id" value={template.id} />
-                    <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                    <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-700">
                       Get this card
                     </button>
                   </form>
