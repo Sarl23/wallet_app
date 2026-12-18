@@ -3,10 +3,17 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin, requireProfile } from "@/lib/auth";
+import { getWalletCard } from "@/lib/cards";
 import { isUuid } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { syncGoogleWalletCard, type GoogleWalletSyncStatus } from "@/lib/wallet/google";
 
 export type TemplateFormState = { error?: string; success?: string };
+export type StampActionResult = {
+  error?: string;
+  message?: string;
+  walletSync?: GoogleWalletSyncStatus;
+};
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
@@ -125,4 +132,77 @@ export async function claimCard(formData: FormData) {
   revalidatePath(`/cards/${templateId}`);
   revalidatePath("/admin");
   revalidatePath(`/admin/cards/${templateId}`);
+}
+
+export async function addStamp(cardId: string): Promise<StampActionResult> {
+  await requireAdmin();
+  if (!isUuid(cardId)) return { error: "Invalid card ID." };
+
+  const card = await getWalletCard(cardId);
+  if (!card) return { error: "Card not found." };
+
+  const supabase = await createClient();
+  const { data: updated, error } = await supabase
+    .from("customer_cards")
+    .update({ stamps: card.stamps + 1 })
+    .eq("id", cardId)
+    .eq("stamps", card.stamps)
+    .select("stamps, rewards_redeemed")
+    .maybeSingle<{ stamps: number; rewards_redeemed: number }>();
+
+  if (error) return { error: error.message };
+  if (!updated) return { error: "Card was updated concurrently. Please try again." };
+
+  const walletSync = await syncGoogleWalletCard({
+    ...card,
+    stamps: updated.stamps,
+    rewards_redeemed: updated.rewards_redeemed,
+  });
+
+  revalidatePath("/admin/scan");
+  revalidatePath(`/admin/cards/${card.template_id}`);
+  revalidatePath("/dashboard");
+  revalidatePath(`/cards/${card.template_id}`);
+
+  return { message: "Stamp added.", walletSync };
+}
+
+export async function redeemReward(cardId: string): Promise<StampActionResult> {
+  await requireAdmin();
+  if (!isUuid(cardId)) return { error: "Invalid card ID." };
+
+  const card = await getWalletCard(cardId);
+  if (!card) return { error: "Card not found." };
+  if (card.stamps < card.template.stamps_required) {
+    return { error: "Not enough stamps to redeem this reward." };
+  }
+
+  const supabase = await createClient();
+  const { data: updated, error } = await supabase
+    .from("customer_cards")
+    .update({
+      stamps: card.stamps - card.template.stamps_required,
+      rewards_redeemed: card.rewards_redeemed + 1,
+    })
+    .eq("id", cardId)
+    .eq("stamps", card.stamps)
+    .eq("rewards_redeemed", card.rewards_redeemed)
+    .select("stamps, rewards_redeemed")
+    .maybeSingle<{ stamps: number; rewards_redeemed: number }>();
+
+  if (error) return { error: error.message };
+  if (!updated) return { error: "Card was updated concurrently. Please try again." };
+
+  const walletSync = await syncGoogleWalletCard({
+    ...card,
+    stamps: updated.stamps,
+    rewards_redeemed: updated.rewards_redeemed,
+  });
+
+  revalidatePath("/admin/scan");
+  revalidatePath(`/admin/cards/${card.template_id}`);
+  revalidatePath("/dashboard");
+  revalidatePath(`/cards/${card.template_id}`);
+
+  return { message: "Reward redeemed!", walletSync };
 }

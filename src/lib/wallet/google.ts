@@ -77,11 +77,7 @@ async function signSaveUrl(origin: string, payload: object): Promise<string> {
   return `https://pay.google.com/gp/v/save/${token}`;
 }
 
-// Builds a "Save to Google Wallet" link. The signed JWT normally carries the whole pass, so
-// Google creates it on first save. When that makes the link too long, the pass is created
-// through the REST API first and the JWT only references it by id.
-export async function buildGoogleSaveUrl(card: WalletCard, origin: string): Promise<string> {
-  const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID!;
+function buildGenericResources(issuerId: string, card: WalletCard) {
   const { template } = card;
   const genericClass = { id: toId(issuerId, `template_${template.id}`) };
   const genericObject = {
@@ -96,9 +92,19 @@ export async function buildGoogleSaveUrl(card: WalletCard, origin: string): Prom
       { id: "stamps", header: "Stamps", body: `${card.stamps} / ${template.stamps_required}` },
       { id: "reward", header: "Reward", body: template.reward_description },
       { id: "program", header: "Program", body: template.name },
+      { id: "redeemed", header: "Rewards redeemed", body: String(card.rewards_redeemed) },
     ],
     barcode: { type: "QR_CODE", value: card.id },
   };
+  return { genericClass, genericObject };
+}
+
+// Builds a "Save to Google Wallet" link. The signed JWT normally carries the whole pass, so
+// Google creates it on first save. When that makes the link too long, the pass is created
+// through the REST API first and the JWT only references it by id.
+export async function buildGoogleSaveUrl(card: WalletCard, origin: string): Promise<string> {
+  const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID!;
+  const { genericClass, genericObject } = buildGenericResources(issuerId, card);
 
   const url = await signSaveUrl(origin, {
     genericClasses: [genericClass],
@@ -111,4 +117,29 @@ export async function buildGoogleSaveUrl(card: WalletCard, origin: string): Prom
   return signSaveUrl(origin, {
     genericObjects: [{ id: genericObject.id, classId: genericClass.id }],
   });
+}
+
+export type GoogleWalletSyncStatus = "synced" | "not_configured" | "not_saved" | "failed";
+
+// Pushes updated stamp/reward counts to an already-saved Google Wallet pass without failing the
+// stamp operation if the customer has not saved the pass yet or Google's API is unreachable.
+export async function syncGoogleWalletCard(card: WalletCard): Promise<GoogleWalletSyncStatus> {
+  if (!isGoogleWalletConfigured()) return "not_configured";
+
+  try {
+    const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID!;
+    const { genericObject } = buildGenericResources(issuerId, card);
+    const response = await fetch(`${API_URL}/genericObject/${genericObject.id}`, {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${await getAccessToken()}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(genericObject),
+    });
+    if (response.status === 404) return "not_saved";
+    return response.ok ? "synced" : "failed";
+  } catch {
+    return "failed";
+  }
 }

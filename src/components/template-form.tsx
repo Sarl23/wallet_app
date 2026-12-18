@@ -125,7 +125,7 @@ export function TemplateForm({ template }: { template?: CardTemplate }) {
         )}
         <button
           disabled={pending}
-          className="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-60"
+          className="self-start rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:opacity-60"
         >
           {pending
             ? isEditing

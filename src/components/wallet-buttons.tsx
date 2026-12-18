@@ -1,4 +1,4 @@
-const baseClass = "rounded-lg px-3 py-2 text-center text-sm font-medium";
+const baseClass = "rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors";
 const enabledClass = `${baseClass} bg-black text-white hover:bg-slate-800`;
 const disabledClass = `${baseClass} cursor-not-allowed bg-slate-200 text-slate-500`;
 

@@ -18,5 +18,9 @@ export async function getWalletCard(cardId: string): Promise<WalletCard | null> 
     .eq("id", card.customer_id)
     .maybeSingle<{ full_name: string | null; email: string }>();
 
-  return { ...card, holderName: holder?.full_name || holder?.email || "Customer" };
+  return {
+    ...card,
+    holderName: holder?.full_name || holder?.email || "Customer",
+    holderEmail: holder?.email,
+  };
 }

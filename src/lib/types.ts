@@ -38,4 +38,5 @@ export type CustomerCardWithTemplate = CustomerCard & {
 
 export type WalletCard = CustomerCardWithTemplate & {
   holderName: string;
+  holderEmail?: string;
 };

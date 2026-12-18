@@ -53,7 +53,7 @@ export function DeleteCardButton({
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+            className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50"
           >
             Delete card
           </button>
@@ -63,7 +63,7 @@ export function DeleteCardButton({
               type="button"
               disabled={pending}
               onClick={handleDelete}
-              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
+              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-60"
             >
               {pending ? "Deleting…" : "Confirm delete"}
             </button>
@@ -71,7 +71,7 @@ export function DeleteCardButton({
               type="button"
               disabled={pending}
               onClick={() => setConfirming(false)}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
             >
               Cancel
             </button>

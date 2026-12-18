@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { claimCard } from "@/app/actions/cards";
 import { CardPreview } from "@/components/card-preview";
+import { CustomerCardQr } from "@/components/customer-card-qr";
 import { SiteHeader } from "@/components/site-header";
 import { WalletButtons } from "@/components/wallet-buttons";
 import { getProfile } from "@/lib/auth";
@@ -119,6 +120,7 @@ export default async function SharedCardPage({
                 appleEnabled={appleEnabled}
                 googleEnabled={googleEnabled}
               />
+              <CustomerCardQr cardId={customerCard.id} cardName={template.name} />
               <Link href="/dashboard" className="text-sm text-slate-600 underline">
                 View all my cards
               </Link>
@@ -152,7 +154,7 @@ export default async function SharedCardPage({
               />
               <form action={claimCard}>
                 <input type="hidden" name="template_id" value={template.id} />
-                <button className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-700">
+                <button className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-700">
                   Get this card
                 </button>
               </form>
