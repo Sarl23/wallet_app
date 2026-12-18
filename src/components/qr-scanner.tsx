@@ -11,6 +11,8 @@ export function QrScanner() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
 
   const [scanning, setScanning] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -18,6 +20,7 @@ export function QrScanner() {
   const [manualError, setManualError] = useState<string | null>(null);
 
   const stopCamera = useCallback(() => {
+    requestIdRef.current += 1;
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -31,11 +34,17 @@ export function QrScanner() {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-    setScanning(false);
+    if (mountedRef.current) {
+      setScanning(false);
+    }
   }, []);
 
   useEffect(() => {
-    return () => stopCamera();
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      stopCamera();
+    };
   }, [stopCamera]);
 
   const startCamera = async () => {
@@ -45,16 +54,24 @@ export function QrScanner() {
       return;
     }
 
+    const requestId = ++requestIdRef.current;
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" } },
         audio: false,
       });
-      streamRef.current = stream;
-      setScanning(true);
 
       const video = videoRef.current;
-      if (!video) return;
+      if (!mountedRef.current || requestId !== requestIdRef.current || !video) {
+        for (const track of stream.getTracks()) {
+          track.stop();
+        }
+        return;
+      }
+
+      streamRef.current = stream;
+      setScanning(true);
       video.srcObject = stream;
       await video.play();
 
