@@ -46,6 +46,9 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next?: stri
               required
               minLength={isSignup ? 8 : undefined}
               autoComplete={isSignup ? "new-password" : "current-password"}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               className={`${inputClass} pr-10`}
             />
             <button
