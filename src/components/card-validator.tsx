@@ -21,10 +21,10 @@ export function CardValidator({ card }: { card: WalletCard }) {
   const canRedeem = card.stamps >= card.template.stamps_required;
   const remaining = Math.max(card.template.stamps_required - card.stamps, 0);
 
-  const runAction = (action: (cardId: string) => Promise<StampActionResult>) => {
+  const runAction = (action: () => Promise<StampActionResult>) => {
     setResult(null);
     startTransition(async () => {
-      const response = await action(card.id);
+      const response = await action();
       setResult(response);
       router.refresh();
     });
@@ -112,7 +112,7 @@ export function CardValidator({ card }: { card: WalletCard }) {
           <button
             type="button"
             disabled={pending}
-            onClick={() => runAction(addStamp)}
+            onClick={() => runAction(() => addStamp(card.id))}
             className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:opacity-60"
           >
             {pending ? "Updating…" : "+1 Stamp"}
@@ -120,7 +120,7 @@ export function CardValidator({ card }: { card: WalletCard }) {
           <button
             type="button"
             disabled={pending || !canRedeem}
-            onClick={() => runAction(redeemReward)}
+            onClick={() => runAction(() => redeemReward(card.id, card.template.stamps_required))}
             className="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500"
           >
             Redeem reward

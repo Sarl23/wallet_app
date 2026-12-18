@@ -167,12 +167,20 @@ export async function addStamp(cardId: string): Promise<StampActionResult> {
   return { message: "Stamp added.", walletSync };
 }
 
-export async function redeemReward(cardId: string): Promise<StampActionResult> {
+export async function redeemReward(
+  cardId: string,
+  expectedStampsRequired: number,
+): Promise<StampActionResult> {
   await requireAdmin();
   if (!isUuid(cardId)) return { error: "Invalid card ID." };
 
   const card = await getWalletCard(cardId);
   if (!card) return { error: "Card not found." };
+  if (card.template.stamps_required !== expectedStampsRequired) {
+    return {
+      error: "The stamp requirement for this card changed. Review the updated card and try again.",
+    };
+  }
   if (card.stamps < card.template.stamps_required) {
     return { error: "Not enough stamps to redeem this reward." };
   }
